@@ -1,0 +1,75 @@
+name: Build Windows widget
+
+on:
+  push:
+    branches: [main]
+    paths: ['widget/**', '.github/workflows/widget.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        platform: [x64, ARM64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Make a signing certificate for this build
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=ValuesTracker" -KeyUsage DigitalSignature `
+            -FriendlyName "Values Tracker widget" -CertStoreLocation "Cert:\CurrentUser\My" `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pw = ConvertTo-SecureString -String "vt-build" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath widget\build.pfx -Password $pw | Out-Null
+          Export-Certificate -Cert $cert -FilePath ValuesTracker.cer | Out-Null
+
+      - name: Build and package
+        shell: pwsh
+        run: |
+          $rid = if ('${{ matrix.platform }}' -eq 'ARM64') { 'win-arm64' } else { 'win-x64' }
+          msbuild widget\ValuesWidget.csproj /restore /m `
+            /p:Configuration=Release /p:Platform=${{ matrix.platform }} /p:RuntimeIdentifier=$rid `
+            /p:GenerateAppxPackageOnBuild=true /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly `
+            /p:AppxPackageDir="$env:GITHUB_WORKSPACE\out\" `
+            /p:AppxPackageSigningEnabled=true /p:PackageCertificateKeyFile=build.pfx /p:PackageCertificatePassword=vt-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Collect files
+        shell: pwsh
+        run: |
+          $dist = "dist\ValuesWidget-${{ matrix.platform }}"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          Get-ChildItem out -Recurse -Filter *.msix | Where-Object { $_.Name -notlike 'Microsoft.*' } | Copy-Item -Destination $dist
+          Copy-Item ValuesTracker.cer, widget\install.ps1 $dist
+          Compress-Archive -Path "$dist\*" -DestinationPath "dist\ValuesWidget-${{ matrix.platform }}.zip"
+          Get-ChildItem dist -Recurse | Select-Object FullName, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ValuesWidget-${{ matrix.platform }}
+          path: dist/ValuesWidget-${{ matrix.platform }}.zip
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+          merge-multiple: true
+      - name: Publish as the "widget-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete widget-latest -y --cleanup-tag || true
+          gh release create widget-latest dl/*.zip --title "Windows widget (latest build)" \
+            --notes "Download the zip for your PC (x64 for most PCs, ARM64 for Snapdragon PCs), unzip, then right-click install.ps1 and choose Run with PowerShell." \
+            --target "${{ github.sha }}"
