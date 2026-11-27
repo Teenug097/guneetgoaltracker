@@ -266,6 +266,7 @@ setInterval(() => { if (document.visibilityState === 'visible' && !editing) pull
 /* ---------- setup ---------- */
 function showSetup(fromSettings) {
   $('setup').hidden = false; $('main').hidden = true;
+  $('nav').style.visibility = 'hidden'; $('score').innerHTML = ''; $('wtitle').textContent = 'Values Tracker';
   $('repoIn').value = repo; $('repoName').textContent = repo; $('tokIn').value = '';
   $('cancelSetup').hidden = !fromSettings; $('forget').hidden = !token;
   $('setupErr').hidden = true;
