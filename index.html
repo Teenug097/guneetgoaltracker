@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Values Tracker</title>
+<meta name="theme-color" content="#2f4ae0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Values">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, quiet: one glance, one tap
+   IDEA a ballpoint punch card, the same pen as the handwritten list
+   PICTURE the week card itself; days ink in as they happen
+   COLOUR white paper, ballpoint blue header; dot colour per area: Me blue, K + J tomato, Friends marigold, Work teal
+   TYPE Caveat for headings and the score, Figtree for the rest
+   LAYOUT one narrow column (max 640px): header, two tabs (This week, Big goals) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101217);--ink:light-dark(#15171d,#eef0f5);--mute:light-dark(#5b6070,#9ba1ae);--line:light-dark(#e2e4ea,#2a2e38);--panel:light-dark(#f4f6fb,#181b22);--band:light-dark(#2f4ae0,#1b2a8c);--me:light-dark(#2f4ae0,#8496ff);--kj:light-dark(#d9422a,#ff7d62);--fr:light-dark(#c98a00,#ffc43f);--wk:light-dark(#0b8486,#3fcacc)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:Caveat,cursive;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:44px}
+h2{font-size:32px;margin:0 0 6px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+[hidden]{display:none!important}
+.top{background:var(--band);color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) 0 16px}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px}
+.nav{display:flex;gap:6px;align-items:center;font-size:14px}
+.nav button{width:36px;height:36px;border-radius:50%;border:1.5px solid rgb(255 255 255/.5);background:transparent;color:#fff;font-size:16px}
+.nav button:disabled{opacity:.35;cursor:default}
+.score{grid-row:1/3;grid-column:2;text-align:right;font:700 60px/1 Caveat,cursive}
+.score small{display:block;font:500 13px Figtree,sans-serif;opacity:.9}
+.status{font-size:12px;opacity:.85;grid-column:1}
+.status button{border:0;background:transparent;color:#fff;text-decoration:underline;padding:0;font-size:12px}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:grid;grid-template-columns:1fr 1fr}
+.tab{min-height:48px;border:0;background:transparent;font-weight:700;color:var(--mute);border-bottom:3px solid transparent}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.row:first-child{border-top:2px solid var(--ink)}
+.gname{font-weight:600;font-size:17px;display:flex;align-items:center;gap:8px}
+.gname i,.ghead i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.count{font:700 26px/1 Caveat,cursive;white-space:nowrap}
+.count.met{color:var(--c)}
+.days{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.day{aspect-ratio:1;max-height:48px;min-height:40px;border-radius:50%;border:2px solid var(--line);background:transparent;font-size:13px;font-weight:600;color:var(--mute)}
+.day.on{background:var(--c);border-color:var(--c);color:#fff}
+.day.today{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.day:disabled{opacity:.35;cursor:default}
+@media(prefers-reduced-motion:no-preference){.day.on{animation:ink .2s ease-out}@keyframes ink{from{transform:scale(.75)}to{transform:scale(1)}}}
+.bigbar{display:flex;justify-content:flex-end;margin:8px 0 4px}
+.link{min-height:40px;border:0;background:transparent;font-weight:700;color:var(--mute);font-size:14px;padding:0 4px}
+.goal{border-bottom:1px solid var(--line);padding:12px 0}
+.goal:first-child{border-top:2px solid var(--ink)}
+.ghead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.gt{display:grid;grid-template-columns:minmax(0,1fr) auto 20px;gap:10px;align-items:center;width:100%;min-height:44px;border:0;background:transparent;padding:0;text-align:left;color:var(--ink)}
+.gt h3{margin:0;font-size:18px;line-height:1.3;display:flex;gap:8px;align-items:center}
+.frac{font:700 24px/1 Caveat,cursive;white-space:nowrap}
+.chev{font-size:22px;color:var(--mute);transition:transform .15s;justify-self:end}
+.open .chev{transform:rotate(90deg)}
+.edit{min-height:36px;padding:0 12px;border-radius:8px;border:1.5px solid var(--c);background:transparent;color:var(--c);font-size:13px;font-weight:700}
+.editing .edit{background:var(--c);color:#fff}
+.bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar b{display:block;height:100%;background:var(--c)}
+.steps{list-style:none;margin:10px 0 0;padding:0}
+.steps li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px}
+.tick{width:36px;height:36px;border-radius:10px;border:2px solid var(--c);background:transparent;color:#fff;font-size:16px;font-weight:700}
+.tick.on{background:var(--c)}
+.steps li.on span{text-decoration:line-through;color:var(--mute)}
+.allset{margin:10px 0 0;color:var(--c);font-weight:700}
+.addstep{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:6px}
+.addstep input{border-style:dashed}
+input[type=text],input[type=password],select{font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px 10px;min-height:44px;width:100%}
+.x,.add{height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.x{width:40px;height:40px}
+.add{padding:0 14px;font-weight:600}
+.primary{height:48px;padding:0 20px;border-radius:12px;border:0;background:var(--band);color:#fff;font-weight:700}
+details{margin:24px 0 40px;color:var(--mute)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:600}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) 72px 44px;gap:6px;margin-top:6px}
+.lbl{font-size:13px;font-weight:700;margin-top:16px;color:var(--ink)}
+.setup{padding:24px 0 48px;display:grid;gap:14px}
+.setup p{margin:0;color:var(--mute)}
+.setup ol{margin:0;padding-left:20px;color:var(--mute)}
+.err{color:var(--kj);font-weight:600}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div><h1 id="wtitle">This week</h1>
+  <div class="nav" id="nav"><button data-act="wk" data-d="-1" aria-label="Previous week">‹</button><span id="range"></span><button data-act="wk" data-d="1" id="nextBtn" aria-label="Next week">›</button></div></div>
+  <div class="score" id="score"></div>
+  <div class="status"><span id="status">Loading…</span></div>
+</div></header>
+
+<section id="setup" class="wrap setup" hidden>
+  <h2>Connect your data</h2>
+  <p>Your goals live in a private GitHub repo. Paste a fine-grained token that can read and write that repo. It stays on this device only.</p>
+  <ol>
+    <li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.</li>
+    <li>Repository access: only <b id="repoName"></b>. Permissions: Contents, Read and write.</li>
+    <li>Copy the token and paste it here.</li>
+  </ol>
+  <label class="lbl" for="tokIn">Token</label>
+  <input type="password" id="tokIn" autocomplete="off" spellcheck="false">
+  <label class="lbl" for="repoIn">Data repo (owner/name)</label>
+  <input type="text" id="repoIn" autocomplete="off" spellcheck="false">
+  <p id="setupErr" class="err" hidden></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" id="connect">Connect</button><button class="add" id="cancelSetup" hidden>Cancel</button><button class="add" id="forget" hidden>Remove token from this device</button></div>
+</section>
+
+<div id="main" hidden>
+<nav class="tabs" aria-label="Views"><div class="wrap" role="tablist">
+  <button class="tab" role="tab" id="t-week" data-act="tab" data-v="week">This week</button>
+  <button class="tab" role="tab" id="t-big" data-act="tab" data-v="big">Big goals</button>
+</div></nav>
+<main class="wrap">
+  <section id="v-week">
+    <div id="board"></div>
+    <details><summary>Edit weekly goals</summary><div id="edit"></div></details>
+  </section>
+  <section id="v-big" hidden>
+    <div class="bigbar"><button class="link" id="expAll" data-act="expall">Expand all</button></div>
+    <div id="big"></div>
+    <details><summary>Edit big goals</summary><div id="bedit"></div></details>
+  </section>
+  <p style="font-size:13px;color:var(--mute);margin:0 0 32px"><button class="link" data-act="settings">Sync settings</button></p>
+</main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

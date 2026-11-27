@@ -1,0 +1,5 @@
+widget/bin/
+widget/obj/
+widget/*.pfx
+out/
+dist/
