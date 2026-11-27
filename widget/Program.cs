@@ -9,11 +9,11 @@ WinRT.ComWrappersSupport.InitializeComWrappers();
 if (args.Length > 0 && args[0] == "-RegisterProcessAsComServer")
 {
     Log.Write("Provider process started");
-    int hr = Com.CoRegisterClassObject(
+    int hr = NativeCom.CoRegisterClassObject(
         typeof(WidgetProvider).GUID,
         new WidgetProviderFactory<WidgetProvider>(),
-        Com.CLSCTX_LOCAL_SERVER,
-        Com.REGCLS_MULTIPLEUSE,
+        NativeCom.CLSCTX_LOCAL_SERVER,
+        NativeCom.REGCLS_MULTIPLEUSE,
         out uint cookie);
     if (hr < 0)
     {
@@ -22,7 +22,7 @@ if (args.Length > 0 && args[0] == "-RegisterProcessAsComServer")
     }
     // Stay alive until the last widget is removed from the board.
     WidgetProvider.EmptyWidgetListEvent.WaitOne();
-    Com.CoRevokeClassObject(cookie);
+    NativeCom.CoRevokeClassObject(cookie);
     Log.Write("Provider process exiting");
 }
 else
@@ -30,7 +30,7 @@ else
     Process.Start(new ProcessStartInfo(TrackerStore.WebUrl) { UseShellExecute = true });
 }
 
-internal static class Com
+internal static class NativeCom
 {
     public const uint CLSCTX_LOCAL_SERVER = 0x4;
     public const uint REGCLS_MULTIPLEUSE = 0x1;
