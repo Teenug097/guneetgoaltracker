@@ -29,6 +29,7 @@ jobs:
           $pw = ConvertTo-SecureString -String "vt-build" -Force -AsPlainText
           Export-PfxCertificate -Cert $cert -FilePath widget\build.pfx -Password $pw | Out-Null
           Export-Certificate -Cert $cert -FilePath ValuesTracker.cer | Out-Null
+          "CERT_THUMB=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Build and package
         shell: pwsh
@@ -38,7 +39,7 @@ jobs:
             /p:Configuration=Release /p:Platform=${{ matrix.platform }} /p:RuntimeIdentifier=$rid `
             /p:GenerateAppxPackageOnBuild=true /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly `
             /p:AppxPackageDir="$env:GITHUB_WORKSPACE\out\" `
-            /p:AppxPackageSigningEnabled=true /p:PackageCertificateKeyFile=build.pfx /p:PackageCertificatePassword=vt-build
+            /p:AppxPackageSigningEnabled=true /p:PackageCertificateThumbprint=$env:CERT_THUMB
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Collect files
