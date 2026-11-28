@@ -20,6 +20,12 @@ jobs:
 
       - uses: microsoft/setup-msbuild@v2
 
+      - name: Set package version from the run number
+        shell: pwsh
+        run: |
+          $m = 'widget\Package.appxmanifest'
+          (Get-Content $m -Raw) -replace 'Version="1\.0\.0\.0"', 'Version="1.0.${{ github.run_number }}.0"' | Set-Content $m -Encoding utf8
+
       - name: Make a signing certificate for this build
         shell: pwsh
         run: |
@@ -72,5 +78,5 @@ jobs:
         run: |
           gh release delete widget-latest -y --cleanup-tag || true
           gh release create widget-latest dl/*.zip --title "Windows widget (latest build)" \
-            --notes "Download the zip for your PC (x64 for most PCs, ARM64 for Snapdragon PCs), unzip, then right-click install.ps1 and choose Run with PowerShell." \
+            --notes "Download the zip for your PC (x64 for most PCs, ARM64 for Snapdragon PCs), unzip, open PowerShell in that folder and run: powershell -ExecutionPolicy Bypass -File .\\install.ps1" \
             --target "${{ github.sha }}"
