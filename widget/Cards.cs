@@ -53,38 +53,84 @@ internal static class Cards
             var hits = (week?[id] as JsonArray)?.Where(n => n != null).Select(n => n!.GetValue<int>()).ToList() ?? new List<int>();
             int target = 1;
             try { target = o["n"]?.GetValue<int>() ?? 1; } catch { }
-            list.Add(new Goal(id, o["t"]?.GetValue<string>() ?? "", Math.Max(1, target), o["d"]?.GetValue<string>(), hits.Count, hits.Contains(day)));
+            var label = o["s"]?.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(label)) label = o["t"]?.GetValue<string>() ?? "";
+            list.Add(new Goal(id, label, Math.Max(1, target), o["d"]?.GetValue<string>(), hits.Count, hits.Contains(day)));
         }
         return list;
     }
 
-    private static JsonObject Row(Goal g) => new()
+    private static string Dots(Goal g)
     {
-        ["type"] = "Container",
-        ["spacing"] = "Small",
-        ["selectAction"] = new JsonObject
+        int filled = Math.Min(g.Hits, g.Target);
+        var d = new string('●', filled) + new string('○', g.Target - filled);
+        if (g.Hits > g.Target) d += $" +{g.Hits - g.Target}";
+        return d;
+    }
+
+    private static JsonObject Col(string width, JsonNode item, string align = "Center") => new()
+    {
+        ["type"] = "Column",
+        ["width"] = width,
+        ["verticalContentAlignment"] = align,
+        ["items"] = new JsonArray(item),
+    };
+
+    // One tappable row: today's box, the short name, this week's dots.
+    private static JsonObject Row(Goal g, bool compact)
+    {
+        bool met = g.Hits >= g.Target;
+        return new JsonObject
         {
-            ["type"] = "Action.Execute",
-            ["verb"] = "tick",
-            ["data"] = new JsonObject { ["goal"] = g.Id },
-            ["tooltip"] = g.Today ? "Unmark today" : "Mark today",
-        },
-        ["items"] = new JsonArray(new JsonObject
+            ["type"] = "Container",
+            ["spacing"] = compact ? "None" : "Small",
+            ["selectAction"] = new JsonObject
+            {
+                ["type"] = "Action.Execute",
+                ["verb"] = "tick",
+                ["data"] = new JsonObject { ["goal"] = g.Id },
+                ["tooltip"] = g.Today ? "Unmark today" : "Done today",
+            },
+            ["items"] = new JsonArray(new JsonObject
+            {
+                ["type"] = "ColumnSet",
+                ["columns"] = new JsonArray(
+                    Col("auto", Text(g.Today ? "☑" : "☐", color: g.Today ? AreaColor(g.Area) : null, size: "Medium")),
+                    Col("stretch", Text(g.Title, weight: g.Today ? "Bolder" : null)),
+                    Col("auto", Text(met ? Dots(g) + " ✓" : Dots(g), color: AreaColor(g.Area), weight: met ? "Bolder" : null, subtle: !met && g.Hits == 0))),
+            }),
+        };
+    }
+
+    private static JsonObject Header(DateTime today, int got, int need, int doneToday)
+    {
+        return new JsonObject
         {
             ["type"] = "ColumnSet",
             ["columns"] = new JsonArray(
-                new JsonObject { ["type"] = "Column", ["width"] = "auto", ["verticalContentAlignment"] = "Center", ["items"] = new JsonArray(Text(g.Today ? "●" : "○", color: AreaColor(g.Area), weight: "Bolder")) },
-                new JsonObject { ["type"] = "Column", ["width"] = "stretch", ["verticalContentAlignment"] = "Center", ["items"] = new JsonArray(Text(g.Title)) },
-                new JsonObject { ["type"] = "Column", ["width"] = "auto", ["verticalContentAlignment"] = "Center", ["items"] = new JsonArray(Text((g.Hits >= g.Target ? "✓ " : "") + $"{g.Hits}/{g.Target}", weight: "Bolder", color: g.Hits >= g.Target ? "Good" : null)) }
-            ),
-        }),
-    };
+                new JsonObject
+                {
+                    ["type"] = "Column", ["width"] = "stretch",
+                    ["items"] = new JsonArray(
+                        Text(today.ToString("dddd"), size: "Medium", weight: "Bolder"),
+                        Text(doneToday == 1 ? "1 done today" : $"{doneToday} done today", subtle: true, spacing: "None")),
+                },
+                new JsonObject
+                {
+                    ["type"] = "Column", ["width"] = "auto", ["horizontalAlignment"] = "Right",
+                    ["items"] = new JsonArray(
+                        new JsonObject { ["type"] = "TextBlock", ["text"] = $"{got}/{need}", ["size"] = "Medium", ["weight"] = "Bolder", ["horizontalAlignment"] = "Right" },
+                        new JsonObject { ["type"] = "TextBlock", ["text"] = "this week", ["isSubtle"] = true, ["spacing"] = "None", ["horizontalAlignment"] = "Right" }),
+                }),
+        };
+    }
 
     public static string Week(JsonObject doc, string size, string? message)
     {
         var today = DateTime.Today;
         var goals = ReadGoals(doc, today);
-        int got = goals.Sum(g => Math.Min(g.Hits, g.Target)), need = goals.Sum(g => g.Target), met = goals.Count(g => g.Hits >= g.Target);
+        int got = goals.Sum(g => Math.Min(g.Hits, g.Target)), need = goals.Sum(g => g.Target);
+        int doneToday = goals.Count(g => g.Today), metWeek = goals.Count(g => g.Hits >= g.Target);
         var body = new JsonArray();
 
         if (size == "small")
@@ -94,22 +140,16 @@ internal static class Cards
                 ["type"] = "Container",
                 ["selectAction"] = OpenApp(),
                 ["items"] = new JsonArray(
-                    Text($"{got}/{need}", size: "ExtraLarge", weight: "Bolder"),
-                    Text("this week", subtle: true, spacing: "None"),
-                    Text($"{met} of {goals.Count} goals met", wrap: true, spacing: "Medium")),
+                    Text(today.ToString("dddd"), weight: "Bolder"),
+                    Text($"{doneToday} done today", size: "Large", weight: "Bolder", spacing: "Small"),
+                    Text($"{got}/{need} this week", subtle: true, spacing: "None"),
+                    Text($"{metWeek} of {goals.Count} goals met", subtle: true, spacing: "None")),
             });
             return Card(body).ToJsonString();
         }
 
-        body.Add(new JsonObject
-        {
-            ["type"] = "ColumnSet",
-            ["columns"] = new JsonArray(
-                new JsonObject { ["type"] = "Column", ["width"] = "auto", ["items"] = new JsonArray(Text($"{got}/{need}", size: "Large", weight: "Bolder")) },
-                new JsonObject { ["type"] = "Column", ["width"] = "stretch", ["verticalContentAlignment"] = "Center", ["items"] = new JsonArray(Text($"this week · {met} of {goals.Count} met", subtle: true)) }),
-        });
+        body.Add(Header(today, got, need, doneToday));
         if (message != null) body.Add(Text(message, color: "Attention", wrap: true, size: "Small"));
-
         if (goals.Count == 0)
         {
             body.Add(Text("No weekly goals yet. Add them in the tracker.", wrap: true));
@@ -120,37 +160,37 @@ internal static class Cards
         {
             int half = (goals.Count + 1) / 2;
             var left = new JsonArray(); var right = new JsonArray();
-            for (int i = 0; i < goals.Count; i++) (i < half ? left : right).Add(Row(goals[i]));
+            for (int i = 0; i < goals.Count; i++) (i < half ? left : right).Add(Row(goals[i], compact: false));
             body.Add(new JsonObject
             {
                 ["type"] = "ColumnSet",
                 ["spacing"] = "Medium",
+                ["separator"] = true,
                 ["columns"] = new JsonArray(
                     new JsonObject { ["type"] = "Column", ["width"] = "stretch", ["items"] = left },
                     new JsonObject { ["type"] = "Column", ["width"] = "stretch", ["items"] = right }),
             });
-            body.Add(Text("Tap a goal to mark today", subtle: true, size: "Small", spacing: "Medium"));
+            body.Add(Text("Tap a goal to check off today", subtle: true, size: "Small", spacing: "Medium"));
             return Card(body).ToJsonString();
         }
 
-        // medium: what is still open this week, in your order
-        const int max = 7;
-        var open = goals.Where(g => g.Hits < g.Target).ToList();
-        if (open.Count == 0)
+        // medium: what still needs doing this week, plus anything already checked today
+        const int max = 5;
+        var show = goals.Where(g => g.Hits < g.Target || g.Today).ToList();
+        if (show.Count == 0)
         {
             body.Add(Text("Every weekly goal is done. Nice week.", wrap: true, weight: "Bolder", color: "Good", spacing: "Medium"));
             return Card(body, new JsonArray(OpenApp())).ToJsonString();
         }
-        foreach (var g in open.Take(max)) body.Add(Row(g));
-        var more = open.Count - max;
-        body.Add(new JsonObject
-        {
-            ["type"] = "TextBlock",
-            ["text"] = more > 0 ? $"+{more} more · tap a goal to mark today" : "Tap a goal to mark today",
-            ["isSubtle"] = true,
-            ["size"] = "Small",
-            ["spacing"] = "Small",
-        });
+        var list = new JsonObject { ["type"] = "Container", ["spacing"] = "Medium", ["separator"] = true, ["items"] = new JsonArray() };
+        foreach (var g in show.Take(max)) ((JsonArray)list["items"]!).Add(Row(g, compact: false));
+        body.Add(list);
+        var hidden = show.Count - max;
+        var doneNames = goals.Where(g => g.Hits >= g.Target && !g.Today).Select(g => g.Title).ToList();
+        string foot = hidden > 0 ? $"+{hidden} more" : "";
+        if (doneNames.Count > 0) foot += (foot.Length > 0 ? " · " : "") + "Done: " + string.Join(", ", doneNames);
+        if (foot.Length == 0) foot = "Tap a goal to check off today";
+        body.Add(Text(foot, subtle: true, size: "Small", spacing: "Small"));
         return Card(body).ToJsonString();
     }
 
