@@ -202,7 +202,7 @@ function renderBig(d) {
 }
 function renderEdit(d) {
   const areas = g => Object.keys(DOM).map(k => `<option value="${k}"${g.d === k ? ' selected' : ''}>${DOM[k]}</option>`).join('');
-  $('edit').innerHTML = `<div class="lbl">Weekly goals (name, times a week, area)</div>` + d.goals.map(g => `<div class="erow" style="grid-template-columns:minmax(0,1fr) 64px 44px"><input type="text" value="${esc(g.t)}" data-ch="gt" data-id="${esc(g.id)}" aria-label="Goal name"><select data-ch="gn" data-id="${esc(g.id)}" aria-label="Times a week">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option${n == g.n ? ' selected' : ''}>${n}</option>`).join('')}</select><button class="x" data-act="gdel" data-id="${esc(g.id)}" aria-label="Remove ${esc(g.t)}">×</button><select data-ch="gd" data-id="${esc(g.id)}" aria-label="Area" style="grid-column:1/-1">${areas(g)}</select></div>`).join('') + `<button class="add" data-act="gadd" style="margin-top:8px">Add weekly goal</button>`;
+  $('edit').innerHTML = `<div class="lbl">Weekly goals (name, times a week, area, widget name)</div>` + d.goals.map(g => `<div class="erow" style="grid-template-columns:minmax(0,1fr) 64px 44px"><input type="text" value="${esc(g.t)}" data-ch="gt" data-id="${esc(g.id)}" aria-label="Goal name"><select data-ch="gn" data-id="${esc(g.id)}" aria-label="Times a week">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option${n == g.n ? ' selected' : ''}>${n}</option>`).join('')}</select><button class="x" data-act="gdel" data-id="${esc(g.id)}" aria-label="Remove ${esc(g.t)}">×</button><select data-ch="gd" data-id="${esc(g.id)}" aria-label="Area" style="grid-column:1/-1">${areas(g)}</select><input type="text" value="${esc(g.s || '')}" placeholder="Short name for the widget (optional)" data-ch="gs" data-id="${esc(g.id)}" aria-label="Short name for the widget" style="grid-column:1/-1"></div>`).join('') + `<button class="add" data-act="gadd" style="margin-top:8px">Add weekly goal</button>`;
   $('bedit').innerHTML = `<div class="lbl">Big goals</div>` + d.big.map(b => `<div class="erow" style="grid-template-columns:minmax(0,1fr) 110px 44px"><span style="align-self:center;color:var(--ink)">${esc(b.t)}</span><select data-ch="bd" data-id="${esc(b.id)}" aria-label="Area">${areas(b)}</select><button class="x" data-act="bdel" data-id="${esc(b.id)}" aria-label="Remove ${esc(b.t)}">×</button></div>`).join('') + `<button class="add" data-act="badd" style="margin-top:8px">Add big goal</button>`;
 }
 
@@ -233,7 +233,7 @@ document.addEventListener('click', e => {
   }
   if (a === 'step') { const bg = d.big.find(x => x.id === b.dataset.id || x.id === b.dataset.b), k = +b.dataset.k, s = bg.steps[k]; queue({ k: 'step', b: bg.id, s: k, t: s.t, on: !s.on }); return; }
   if (a === 'gdel') { queue({ k: 'goaldel', id: b.dataset.id }); return; }
-  if (a === 'gadd') { queue({ k: 'goaladd', goal: { id: uid(), t: 'New goal', n: 1, d: 'me' } }); return; }
+  if (a === 'gadd') { queue({ k: 'goaladd', goal: { id: uid(), t: 'New goal', n: 1, d: 'me', s: '' } }); return; }
   if (a === 'bdel') { queue({ k: 'bigdel', id: b.dataset.id }); return; }
   if (a === 'badd') { const g = { id: uid(), t: 'New big goal', d: 'me', steps: [] }; openSet.add(g.id); keepOpen(); editing = g.id; draft = clone(g); queue({ k: 'bigadd', goal: g }); return; }
 });
@@ -248,6 +248,7 @@ document.addEventListener('change', e => {
   if (c === 'gt') queue({ k: 'goal', id, patch: { t: t.value.trim() || 'Untitled' } });
   if (c === 'gn') queue({ k: 'goal', id, patch: { n: +t.value } });
   if (c === 'gd') queue({ k: 'goal', id, patch: { d: t.value } });
+  if (c === 'gs') queue({ k: 'goal', id, patch: { s: t.value.trim() } });
   if (c === 'bd') queue({ k: 'bigone', goal: Object.assign(clone(doc().big.find(x => x.id === id)), { d: t.value }) });
 });
 document.addEventListener('submit', e => {
